@@ -7,7 +7,6 @@ import android.view.accessibility.AccessibilityEvent;
 public class LockAccessibilityService extends AccessibilityService {
     private static volatile LockAccessibilityService instance;
 
-    private static volatile LockAccessibilityService instance;
 
     public static LockAccessibilityService getInstance() {
         return instance;
