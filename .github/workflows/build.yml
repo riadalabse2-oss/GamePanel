@@ -36,11 +36,17 @@ jobs:
       - name: Install Android Build Tools 34.0.0
         run: yes | sdkmanager --licenses && sdkmanager "build-tools;34.0.0"
 
+      - name: Link build-tools 34.0.0 as 29.0.3 for signing
+    run: |
+      SDK_BT="$ANDROID_HOME/build-tools"
+      [ -d "$SDK_BT" ] || SDK_BT="/usr/local/lib/android/sdk/build-tools"
+      if [ -d "$SDK_BT/34.0.0" ] && [ ! -e "$SDK_BT/29.0.3" ]; then
+        ln -s "$SDK_BT/34.0.0" "$SDK_BT/29.0.3"
+      fi
       - name: Sign Release APK
         uses: r0adkll/sign-android-release@v1
         id: sign_app
         with:
-          buildToolsVersion: 34.0.0
           releaseDirectory: app/build/outputs/apk/release
           signingKeyBase64: ${{ secrets.SIGNING_KEY_STORE_BASE64 }}
           alias: ${{ secrets.KEY_ALIAS }}
