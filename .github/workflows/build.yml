@@ -37,12 +37,9 @@ jobs:
         run: yes | sdkmanager --licenses && sdkmanager "build-tools;34.0.0"
 
       - name: Link build-tools 34.0.0 as 29.0.3 for signing
-    run: |
-      SDK_BT="$ANDROID_HOME/build-tools"
-      [ -d "$SDK_BT" ] || SDK_BT="/usr/local/lib/android/sdk/build-tools"
-      if [ -d "$SDK_BT/34.0.0" ] && [ ! -e "$SDK_BT/29.0.3" ]; then
-        ln -s "$SDK_BT/34.0.0" "$SDK_BT/29.0.3"
-      fi
+        run: |
+          SDK_BT="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools"
+          [ -d "$SDK_BT/34.0.0" ] && [ ! -e "$SDK_BT/29.0.3" ] && ln -s "$SDK_BT/34.0.0" "$SDK_BT/29.0.3"
       - name: Sign Release APK
         uses: r0adkll/sign-android-release@v1
         id: sign_app
