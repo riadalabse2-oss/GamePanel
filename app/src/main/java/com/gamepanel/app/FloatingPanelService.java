@@ -6,12 +6,13 @@ import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ServiceInfo;
 import android.graphics.PixelFormat;
 import android.media.AudioManager;
-import android.net.Uri;
 import android.os.Build;
+import android.os.CountDownTimer;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -20,308 +21,209 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.SeekBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 public class FloatingPanelService extends Service {
 
-    private static final String CHANNEL_ID = "game_panel_channel";
-    private static final int NOTIFICATION_ID = 101;
+    private static final String CHANNEL_ID = "gamepanel_overlay_channel";
+    private static final int NOTIFICATION_ID = 1001;
+    private static final long TIMER_DURATION_MS = 15L * 60L * 1000L;
 
     private WindowManager windowManager;
+    private AudioManager audioManager;
     private View handleView;
     private View panelView;
     private WindowManager.LayoutParams handleParams;
     private WindowManager.LayoutParams panelParams;
-    private boolean isPanelOpen = false;
-    private boolean isHandleAdded = false;
 
-    @Override
-    public IBinder onBind(Intent intent) {
-        return null;
-    }
+    private boolean isPanelOpen = false;
+    private boolean isTouchGuardActive = false;
+    private int savedVolumeBeforeMute = -1;
+    private CountDownTimer countDownTimer;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @Override
     public void onCreate() {
         super.onCreate();
-        startForegroundNotification();
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "فعّل إذن الظهور فوق التطبيقات أولاً", Toast.LENGTH_SHORT).show();
-            stopSelf();
-            return;
-        }
-
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
-        if (windowManager == null) {
+        audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+
+        startForegroundSafe();
+
+        if (!canDrawOverlaysSafe()) {
+            showToast("يلزم تفعيل إذن الظهور فوق التطبيقات");
             stopSelf();
             return;
         }
 
-        setupHandle();
+        setupEdgeHandle();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+        if (!canDrawOverlaysSafe()) {
+            showToast("إذن الظهور فوق التطبيقات غير مفعّل");
             stopSelf();
             return START_NOT_STICKY;
         }
-        if (!isHandleAdded && windowManager != null) {
-            setupHandle();
+        if (handleView == null) {
+            setupEdgeHandle();
         }
         return START_STICKY;
     }
 
-    private void startForegroundNotification() {
-        NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager != null) {
-            NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID,
-                    "Game Smart Panel",
-                    NotificationManager.IMPORTANCE_LOW
-            );
-            manager.createNotificationChannel(channel);
-        }
-
-        Notification.Builder builder = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                ? new Notification.Builder(this, CHANNEL_ID)
-                : new Notification.Builder(this);
-
-        Notification notification = builder
-                .setContentTitle("Smart Panel")
-                .setContentText("Active over games")
-                .setSmallIcon(android.R.drawable.ic_menu_manage)
-                .build();
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        } else {
+    private void startForegroundSafe() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) {
+                NotificationChannel channel = new NotificationChannel(
+                        CHANNEL_ID,
+                        getString(R.string.app_name),
+                        NotificationManager.IMPORTANCE_LOW
+                );
+                nm.createNotificationChannel(channel);
+            }
+            Notification notification = new Notification.Builder(this, CHANNEL_ID)
+                    .setContentTitle(getString(R.string.app_name))
+                    .setContentText("الخدمة العائمة نشطة")
+                    .setSmallIcon(android.R.drawable.ic_menu_manage)
+                    .build();
             startForeground(NOTIFICATION_ID, notification);
         }
     }
 
-    private int getOverlayType() {
+    private boolean canDrawOverlaysSafe() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            return Settings.canDrawOverlays(this);
+        }
+        return true;
+    }
+
+    private int getOverlayWindowType() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             return WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
         }
         return WindowManager.LayoutParams.TYPE_PHONE;
     }
 
-    private void setupHandle() {
-        if (isHandleAdded || windowManager == null) return;
-
+    private void setupEdgeHandle() {
+        if (windowManager == null) return;
         try {
-            handleView = LayoutInflater.from(this).inflate(R.layout.layout_edge_handle, null);
-            if (handleView == null) return;
+            LayoutInflater inflater = LayoutInflater.from(this);
+            handleView = inflater.inflate(R.layout.layout_edge_handle, null);
 
             handleParams = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT,
                     WindowManager.LayoutParams.WRAP_CONTENT,
-                    getOverlayType(),
+                    getOverlayWindowType(),
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT
             );
             handleParams.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+            handleParams.x = 0;
+            handleParams.y = 0;
 
-            handleView.setOnTouchListener(new View.OnTouchListener() {
-                private float initialTouchX;
-                private float initialTouchY;
-                private int initialY;
-                private boolean openedBySwipe = false;
-                private boolean moved = false;
-
-                @Override
-                public boolean onTouch(View v, MotionEvent event) {
-                    switch (event.getActionMasked()) {
-                        case MotionEvent.ACTION_DOWN:
-                            initialTouchX = event.getRawX();
-                            initialTouchY = event.getRawY();
-                            initialY = handleParams.y;
-                            openedBySwipe = false;
-                            moved = false;
-                            return true;
-
-                        case MotionEvent.ACTION_MOVE:
-                            float dx = event.getRawX() - initialTouchX;
-                            float dy = event.getRawY() - initialTouchY;
-
-                            if (Math.abs(dx) > 15 || Math.abs(dy) > 15) {
-                                moved = true;
-                            }
-
-                            if (!openedBySwipe && dx < -65) {
-                                openedBySwipe = true;
-                                showPanel();
-                                return true;
-                            }
-
-                            if (Math.abs(dy) > 10 && windowManager != null && handleView != null) {
-                                handleParams.y = initialY + (int) dy;
-                                try {
-                                    windowManager.updateViewLayout(handleView, handleParams);
-                                } catch (Exception ignored) {
-                                }
-                            }
-                            return true;
-
-                        case MotionEvent.ACTION_UP:
-                            if (!openedBySwipe && !moved) {
-                                togglePanel();
-                            }
-                            return true;
-
-                        default:
-                            return false;
-                    }
-                }
-            });
-
+            attachEdgeGestureListener(handleView);
             windowManager.addView(handleView, handleParams);
-            isHandleAdded = true;
         } catch (Exception e) {
-            isHandleAdded = false;
-            Toast.makeText(this, "تعذر إظهار أيقونة اللوحة", Toast.LENGTH_SHORT).show();
+            handleView = null;
+            showToast("تعذر إظهار مقبض الحافة: " + e.getMessage());
         }
     }
 
-    private void togglePanel() {
-        if (isPanelOpen) {
-            hidePanel();
-        } else {
+    private void attachEdgeGestureListener(View target) {
+        target.setOnTouchListener(new View.OnTouchListener() {
+            private float initialTouchX = 0f;
+            private float initialTouchY = 0f;
+            private int initialParamY = 0;
+            private boolean swipeTriggered = false;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                if (handleParams == null || windowManager == null) return false;
+
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        initialTouchX = event.getRawX();
+                        initialTouchY = event.getRawY();
+                        initialParamY = handleParams.y;
+                        swipeTriggered = false;
+                        return true;
+
+                    case MotionEvent.ACTION_MOVE:
+                        float dxFromEdge = initialTouchX - event.getRawX();
+                        float dy = event.getRawY() - initialTouchY;
+
+                        // سحب واضح من الجنب نحو الداخل لفتح اللوحة
+                        if (!swipeTriggered && dxFromEdge > 65f && Math.abs(dy) < 90f) {
+                            swipeTriggered = true;
+                            togglePanel(true);
+                            return true;
+                        }
+
+                        // تحريك عمودي للمقبض على الحافة فقط
+                        if (Math.abs(dy) > 12f) {
+                            handleParams.y = initialParamY + (int) dy;
+                            try {
+                                windowManager.updateViewLayout(handleView, handleParams);
+                            } catch (Exception ignored) {
+                            }
+                        }
+                        return true;
+
+                    case MotionEvent.ACTION_UP:
+                        float totalDx = Math.abs(event.getRawX() - initialTouchX);
+                        float totalDy = Math.abs(event.getRawY() - initialTouchY);
+                        if (!swipeTriggered && totalDx < 18f && totalDy < 18f) {
+                            togglePanel(!isPanelOpen);
+                        }
+                        return true;
+                }
+                return false;
+            }
+        });
+    }
+
+    private void togglePanel(boolean open) {
+        if (open) {
             showPanel();
+        } else {
+            hidePanel();
         }
     }
 
     private void showPanel() {
-        if (isPanelOpen || windowManager == null) return;
-
+        if (isPanelOpen || panelView != null || windowManager == null) return;
         try {
-            panelView = LayoutInflater.from(this).inflate(R.layout.layout_floating_panel, null);
-            if (panelView == null) return;
+            LayoutInflater inflater = LayoutInflater.from(this);
+            panelView = inflater.inflate(R.layout.layout_floating_panel, null);
 
             panelParams = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT,
                     WindowManager.LayoutParams.WRAP_CONTENT,
-                    getOverlayType(),
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                    getOverlayWindowType(),
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT
             );
             panelParams.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
             panelParams.x = 24;
+            panelParams.y = 0;
 
-            AudioManager audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-
-            Button btnVolDown = panelView.findViewById(R.id.btn_vol_down);
-            Button btnVolUp = panelView.findViewById(R.id.btn_vol_up);
-            Button btnLock = panelView.findViewById(R.id.btn_lock_screen);
-            Button btnClose = panelView.findViewById(R.id.btn_close_panel);
-            SeekBar seekBrightness = panelView.findViewById(R.id.seek_brightness);
-
-            if (btnVolDown != null) {
-                btnVolDown.setOnClickListener(v -> {
-                    if (audioManager != null) {
-                        audioManager.adjustStreamVolume(
-                                AudioManager.STREAM_MUSIC,
-                                AudioManager.ADJUST_LOWER,
-                                AudioManager.FLAG_SHOW_UI
-                        );
-                    }
-                });
-            }
-
-            if (btnVolUp != null) {
-                btnVolUp.setOnClickListener(v -> {
-                    if (audioManager != null) {
-                        audioManager.adjustStreamVolume(
-                                AudioManager.STREAM_MUSIC,
-                                AudioManager.ADJUST_RAISE,
-                                AudioManager.FLAG_SHOW_UI
-                        );
-                    }
-                });
-            }
-
-            if (btnLock != null) {
-                btnLock.setOnClickListener(v -> {
-                    LockAccessibilityService lockService = LockAccessibilityService.getInstance();
-                    if (lockService != null) {
-                        hidePanel();
-                        boolean ok = lockService.lockScreenNow();
-                        if (!ok) {
-                            Toast.makeText(this, "قفل الشاشة يتطلب أندرويد 9 فأحدث", Toast.LENGTH_SHORT).show();
-                        }
-                    } else {
-                        Toast.makeText(this, "فعّل خدمة إمكانية الوصول أولاً", Toast.LENGTH_SHORT).show();
-                    }
-                });
-            }
-
-            if (btnClose != null) {
-                btnClose.setOnClickListener(v -> hidePanel());
-            }
-
-            if (seekBrightness != null) {
-                seekBrightness.setMax(255);
-                try {
-                    int currentBrightness = Settings.System.getInt(
-                            getContentResolver(),
-                            Settings.System.SCREEN_BRIGHTNESS
-                    );
-                    seekBrightness.setProgress(currentBrightness);
-                } catch (Settings.SettingNotFoundException ignored) {
-                }
-
-                seekBrightness.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                    @Override
-                    public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                        if (!fromUser) return;
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(FloatingPanelService.this)) {
-                            Toast.makeText(FloatingPanelService.this, "فعّل إذن تعديل إعدادات النظام", Toast.LENGTH_SHORT).show();
-                            openWriteSettingsPage();
-                            return;
-                        }
-                        try {
-                            Settings.System.putInt(
-                                    getContentResolver(),
-                                    Settings.System.SCREEN_BRIGHTNESS,
-                                    progress
-                            );
-                        } catch (Exception ignored) {
-                        }
-                    }
-
-                    @Override
-                    public void onStartTrackingTouch(SeekBar seekBar) {
-                    }
-
-                    @Override
-                    public void onStopTrackingTouch(SeekBar seekBar) {
-                    }
-                });
-            }
-
+            bindPanelControls(panelView);
             windowManager.addView(panelView, panelParams);
             isPanelOpen = true;
         } catch (Exception e) {
             panelView = null;
             isPanelOpen = false;
-            Toast.makeText(this, "تعذر فتح اللوحة العائمة", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void openWriteSettingsPage() {
-        try {
-            Intent intent = new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS);
-            intent.setData(Uri.parse("package:" + getPackageName()));
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-        } catch (Exception ignored) {
+            showToast("تعذر فتح اللوحة: " + e.getMessage());
         }
     }
 
     private void hidePanel() {
-        if (isPanelOpen && panelView != null && windowManager != null) {
+        if (panelView != null && windowManager != null) {
             try {
                 windowManager.removeView(panelView);
             } catch (Exception ignored) {
@@ -331,17 +233,174 @@ public class FloatingPanelService extends Service {
         isPanelOpen = false;
     }
 
+    private void bindPanelControls(View root) {
+        Button btnVolDown = root.findViewById(R.id.btn_vol_down);
+        Button btnVolUp = root.findViewById(R.id.btn_vol_up);
+        Button btnMute = root.findViewById(R.id.btn_mute);
+        SeekBar seekBrightness = root.findViewById(R.id.seek_brightness);
+        Button btnTimer = root.findViewById(R.id.btn_timer);
+        Button btnTouchGuard = root.findViewById(R.id.btn_touch_guard);
+        Button btnLock = root.findViewById(R.id.btn_lock_screen);
+        Button btnClose = root.findViewById(R.id.btn_close_panel);
+
+        if (btnVolDown != null) {
+            btnVolDown.setOnClickListener(v -> adjustMediaVolume(-1));
+        }
+        if (btnVolUp != null) {
+            btnVolUp.setOnClickListener(v -> adjustMediaVolume(1));
+        }
+        if (btnMute != null) {
+            btnMute.setOnClickListener(v -> toggleMute(btnMute));
+        }
+        if (seekBrightness != null) {
+            seekBrightness.setProgress(getCurrentBrightnessSafe());
+            seekBrightness.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    if (fromUser) {
+                        setBrightnessSafe(progress);
+                    }
+                }
+
+                @Override
+                public void onStartTrackingTouch(SeekBar seekBar) {
+                }
+
+                @Override
+                public void onStopTrackingTouch(SeekBar seekBar) {
+                }
+            });
+        }
+        if (btnTimer != null) {
+            btnTimer.setOnClickListener(v -> toggleTimer(btnTimer));
+        }
+        if (btnTouchGuard != null) {
+            btnTouchGuard.setOnClickListener(v -> {
+                isTouchGuardActive = !isTouchGuardActive;
+                btnTouchGuard.setText(isTouchGuardActive ? "حظر مفعل" : getString(R.string.touch_guard));
+                showToast(isTouchGuardActive
+                        ? "وضع الحذر مفعّل (أندرويد يمنع حظر لمس التطبيقات الأخرى بالكامل)"
+                        : "تم إيقاف وضع الحذر");
+            });
+        }
+        if (btnLock != null) {
+            btnLock.setOnClickListener(v -> {
+                if (!LockAccessibilityService.lockScreenNow()) {
+                    showToast("فعّل خدمة قفل الشاشة من إعدادات إمكانية الوصول");
+                }
+            });
+        }
+        if (btnClose != null) {
+            btnClose.setOnClickListener(v -> hidePanel());
+        }
+    }
+
+    private void adjustMediaVolume(int direction) {
+        if (audioManager == null) return;
+        try {
+            audioManager.adjustStreamVolume(
+                    AudioManager.STREAM_MUSIC,
+                    direction > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER,
+                    AudioManager.FLAG_SHOW_UI
+            );
+        } catch (Exception e) {
+            showToast("تعذر تعديل الصوت");
+        }
+    }
+
+    private void toggleMute(Button btnMute) {
+        if (audioManager == null) return;
+        try {
+            int current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
+            if (current > 0) {
+                savedVolumeBeforeMute = current;
+                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, 0, AudioManager.FLAG_SHOW_UI);
+                btnMute.setText("إلغاء");
+            } else {
+                int target = savedVolumeBeforeMute > 0 ? savedVolumeBeforeMute : 5;
+                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, AudioManager.FLAG_SHOW_UI);
+                btnMute.setText(getString(R.string.mute_toggle));
+            }
+        } catch (Exception e) {
+            showToast("تعذر تبديل الكتم");
+        }
+    }
+
+    private int getCurrentBrightnessSafe() {
+        try {
+            return Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128);
+        } catch (Exception e) {
+            return 128;
+        }
+    }
+
+    private void setBrightnessSafe(int value) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.System.canWrite(this)) {
+            showToast("فعّل إذن تعديل الإعدادات للتحكم بالسطوع");
+            return;
+        }
+        try {
+            int clamped = Math.max(5, Math.min(255, value));
+            Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
+            Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, clamped);
+        } catch (Exception e) {
+            showToast("تعذر تغيير السطوع");
+        }
+    }
+
+    private void toggleTimer(Button btnTimer) {
+        if (countDownTimer != null) {
+            countDownTimer.cancel();
+            countDownTimer = null;
+            btnTimer.setText(getString(R.string.timer_toggle));
+            showToast("تم إيقاف المؤقت");
+            return;
+        }
+
+        countDownTimer = new CountDownTimer(TIMER_DURATION_MS, 60_000L) {
+            @Override
+            public void onTick(long millisUntilFinished) {
+                long mins = Math.max(1L, millisUntilFinished / 60_000L);
+                btnTimer.setText(mins + "د");
+            }
+
+            @Override
+            public void onFinish() {
+                countDownTimer = null;
+                btnTimer.setText(getString(R.string.timer_toggle));
+                showToast("انتهى مؤقت 15 دقيقة");
+                if (!LockAccessibilityService.lockScreenNow()) {
+                    showToast("لم يتم القفل تلقائياً؛ فعّل خدمة إمكانية الوصول");
+                }
+            }
+        }.start();
+        showToast("بدأ مؤقت 15 دقيقة");
+    }
+
+    private void showToast(String msg) {
+        mainHandler.post(() -> Toast.makeText(getApplicationContext(), msg, Toast.LENGTH_SHORT).show());
+    }
+
     @Override
     public void onDestroy() {
-        super.onDestroy();
+        if (countDownTimer != null) {
+            countDownTimer.cancel();
+            countDownTimer = null;
+        }
         hidePanel();
-        if (isHandleAdded && handleView != null && windowManager != null) {
+        if (handleView != null && windowManager != null) {
             try {
                 windowManager.removeView(handleView);
             } catch (Exception ignored) {
             }
+            handleView = null;
         }
-        handleView = null;
-        isHandleAdded = false;
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
     }
 }

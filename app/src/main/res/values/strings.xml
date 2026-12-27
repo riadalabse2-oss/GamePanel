@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="app_name">لوحتي الذكية</string>
     <string name="accessibility_service_description">تستخدم هذه الخدمة لقفل الشاشة بنقرة واحدة من اللوحة الذكية أثناء اللعب.</string>
@@ -8,4 +8,14 @@
     <string name="enable_lock_service">3. تفعيل خدمة قفل الشاشة</string>
     <string name="start_panel">تشغيل اللوحة</string>
     <string name="stop_panel">إيقاف اللوحة</string>
+    <string name="perm_overlay">1. السماح بالظهور فوق التطبيقات</string>
+    <string name="perm_audio_brightness">2. السماح بتعديل الإعدادات (الصوت والسطوع)</string>
+    <string name="perm_lock_service">3. تفعيل خدمة قفل الشاشة</string>
+    <string name="vol_down">خفض</string>
+    <string name="vol_up">رفع</string>
+    <string name="mute_toggle">كتم</string>
+    <string name="lock_screen">قفل</string>
+    <string name="timer_toggle">مؤقت 15د</string>
+    <string name="touch_guard">حظر لمس</string>
+    <string name="close_panel">إغلاق</string>
 </resources>

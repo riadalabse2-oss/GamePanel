@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="18dp"
-    android:layout_height="96dp"
-    android:background="#66FFFFFF">
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:padding="4dp">
 
     <View
-        android:layout_width="4dp"
-        android:layout_height="40dp"
-        android:layout_gravity="center"
-        android:background="#CC121212" />
+        android:id="@+id/edge_handle_bar"
+        android:layout_width="18dp"
+        android:layout_height="72dp"
+        android:background="@android:drawable/dialog_holo_dark_frame"
+        android:alpha="0.85" />
 </FrameLayout>

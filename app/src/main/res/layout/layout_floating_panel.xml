@@ -1,53 +1,115 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="wrap_content"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="240dp"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:padding="10dp"
-    android:background="#CC121212">
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Smart Panel"
-        android:textColor="#FFFFFF"
-        android:textSize="13sp"
-        android:layout_marginBottom="6dp" />
+    android:background="@android:drawable/dialog_holo_dark_frame"
+    android:padding="12dp">
 
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:orientation="vertical">
 
-        <Button
-            android:id="@+id/btn_vol_down"
-            android:layout_width="48dp"
-            android:layout_height="44dp"
-            android:text="V-" />
+        <TextView
+            android:id="@+id/txt_panel_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:paddingBottom="8dp"
+            android:text="@string/app_name"
+            android:textColor="@android:color/white"
+            android:textStyle="bold" />
 
-        <Button
-            android:id="@+id/btn_vol_up"
-            android:layout_width="48dp"
-            android:layout_height="44dp"
-            android:text="V+" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
 
-        <Button
-            android:id="@+id/btn_lock_screen"
-            android:layout_width="56dp"
-            android:layout_height="44dp"
-            android:text="Lock" />
+            <Button
+                android:id="@+id/btn_vol_down"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="@string/vol_down"
+                android:textSize="12sp" />
 
-        <Button
-            android:id="@+id/btn_close_panel"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:text="X" />
+            <Button
+                android:id="@+id/btn_vol_up"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="@string/vol_up"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btn_mute"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="@string/mute_toggle"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:text="السطوع"
+            android:textColor="@android:color/white"
+            android:textSize="12sp" />
+
+        <SeekBar
+            android:id="@+id/seek_brightness"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="255"
+            android:paddingTop="4dp"
+            android:paddingBottom="8dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_timer"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="@string/timer_toggle"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btn_touch_guard"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="@string/touch_guard"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingTop="6dp">
+
+            <Button
+                android:id="@+id/btn_lock_screen"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="@string/lock_screen"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btn_close_panel"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="@string/close_panel"
+                android:textSize="12sp" />
+        </LinearLayout>
     </LinearLayout>
-
-    <SeekBar
-        android:id="@+id/seek_brightness"
-        android:layout_width="200dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:max="255" />
-</LinearLayout>
+</ScrollView>
