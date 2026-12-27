@@ -25,7 +25,7 @@ public class LockAccessibilityService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {
-        // إيقاف مؤقت من النظام
+        // interrupt
     }
 
     @Override
