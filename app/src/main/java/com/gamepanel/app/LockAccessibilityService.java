@@ -1,11 +1,12 @@
 package com.gamepanel.app;
 
 import android.accessibilityservice.AccessibilityService;
+import android.os.Build;
 import android.view.accessibility.AccessibilityEvent;
 
 public class LockAccessibilityService extends AccessibilityService {
 
-    private static LockAccessibilityService instance;
+    private static volatile LockAccessibilityService instance;
 
     public static LockAccessibilityService getInstance() {
         return instance;
@@ -19,19 +20,26 @@ public class LockAccessibilityService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        // لا نحتاج لمعالجة أحداث هنا
     }
 
     @Override
     public void onInterrupt() {
+        // إيقاف مؤقت من النظام
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
-        instance = null;
+        if (instance == this) {
+            instance = null;
+        }
     }
 
     public boolean lockScreenNow() {
-        return performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+        }
+        return false;
     }
 }
