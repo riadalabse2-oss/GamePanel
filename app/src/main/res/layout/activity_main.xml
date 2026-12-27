@@ -10,7 +10,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Game Smart Panel"
+        android:text="@string/panel_title"
         android:textColor="#FFFFFF"
         android:textSize="22sp"
         android:textStyle="bold"
@@ -20,28 +20,28 @@
         android:id="@+id/btn_perm_overlay"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="1. Allow Display Over Apps"
+        android:text="@string/allow_overlay"
         android:layout_marginBottom="10dp" />
 
     <Button
         android:id="@+id/btn_perm_brightness"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="2. Allow Modify Settings (Brightness)"
+        android:text="@string/allow_brightness"
         android:layout_marginBottom="10dp" />
 
     <Button
         android:id="@+id/btn_perm_accessibility"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="3. Enable Lock Screen Service"
+        android:text="@string/enable_lock_service"
         android:layout_marginBottom="24dp" />
 
     <Button
         android:id="@+id/btn_start_panel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="START PANEL"
+        android:text="@string/start_panel"
         android:backgroundTint="#4CAF50"
         android:textColor="#FFFFFF"
         android:layout_marginBottom="10dp" />
@@ -50,7 +50,7 @@
         android:id="@+id/btn_stop_panel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="STOP PANEL"
+        android:text="@string/stop_panel"
         android:backgroundTint="#F44336"
         android:textColor="#FFFFFF" />
 
