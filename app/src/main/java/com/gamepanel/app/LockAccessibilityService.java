@@ -5,6 +5,7 @@ import android.os.Build;
 import android.view.accessibility.AccessibilityEvent;
 
 public class LockAccessibilityService extends AccessibilityService {
+    private static volatile LockAccessibilityService instance;
 
     private static volatile LockAccessibilityService instance;
 
@@ -36,7 +37,15 @@ public class LockAccessibilityService extends AccessibilityService {
         }
     }
 
-    public boolean lockScreenNow() {
+    
+    public static boolean lockScreenNow() {
+        LockAccessibilityService svc = instance;
+        if (svc == null) return false;
+        return svc.performLockScreen();
+    }
+
+    private boolean performLockScreen() {
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             return performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
         }
