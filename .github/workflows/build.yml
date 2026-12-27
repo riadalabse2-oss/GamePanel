@@ -33,6 +33,9 @@ jobs:
       - name: Decode Keystore
         run: echo "${{ secrets.SIGNING_KEY_STORE_BASE64 }}" | base64 -d > release.keystore
 
+      - name: Install Android Build Tools 29.0.3
+        run: yes | sdkmanager --licenses && sdkmanager "build-tools;29.0.3"
+
       - name: Sign Release APK
         uses: r0adkll/sign-android-release@v1
         id: sign_app
