@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">لوحتي الذكية</string>
-    <string name="accessibility_service_description">تُستخدم هذه الخدمة لقفل الشاشة بنقرة واحدة من اللوحة الذكية أثناء اللعب.</string>
+    <string name="accessibility_service_description">تستخدم هذه الخدمة لقفل الشاشة بنقرة واحدة من اللوحة الذكية أثناء اللعب.</string>
+    <string name="panel_title">لوحة الألعاب الذكية</string>
+    <string name="allow_overlay">1. السماح بالظهور فوق التطبيقات</string>
+    <string name="allow_brightness">2. السماح بتعديل الإعدادات (السطوع)</string>
+    <string name="enable_lock_service">3. تفعيل خدمة قفل الشاشة</string>
+    <string name="start_panel">تشغيل اللوحة</string>
+    <string name="stop_panel">إيقاف اللوحة</string>
 </resources>
